@@ -4,37 +4,39 @@
 
 A GPL-compliant research workspace for investigating whether the upstream [iDroid](https://github.com/tiann/iDroid) project can run on additional Android hardware, with a documented device-compatibility study for the Infinix Smart 9 HD (X6532C).
 
-> **Important status:** This repository is a research scaffold, not a completed iDroid port or a working iOS runtime. It does not claim 32-bit iOS execution. Building an armeabi-v7a APK would not make iDroid's ARM64-only execution model work on a 32-bit CPU.
+> **Important status:** This repository is a research scaffold, not a completed iDroid port or a working iOS runtime. It does not claim 32-bit iOS execution. Building an armeabi-v7a APK would not make iDroid's ARM64/LSE execution requirements work on a 32-bit-only Android userspace.
 
 ## Upstream project
 
 - Project: https://github.com/tiann/iDroid
 - Upstream license: GPL-3.0-or-later (check each upstream file for its own SPDX notice).
-- iDroid's upstream README currently specifies an ARM64 CPU with LSE atomics, Linux-kernel requirements, at least 6 GB RAM (8 GB recommended), and about 50 GB free storage.
+- iDroid's upstream README specifies an ARM64 CPU with LSE atomics, Linux-kernel requirements, at least 6 GB RAM (8 GB recommended; 4 GB described as experimental), and about 50 GB free storage.
 - This repository is independently named and is not affiliated with Apple, Google, or the upstream maintainers.
 
 No Apple firmware, IPSW, proprietary Apple code, or decrypted iOS components are included here. Firmware acquisition and use remain subject to Apple's terms and applicable law.
 
 ## Research target: Infinix Smart 9 HD (X6532C)
 
-| Item | Reported device information | Research status |
+The owner supplied these Termux measurements:
+
+| Item | Observed value | Assessment |
 |---|---|---|
-| Android | Android 14 / XOS 14 | User-reported |
-| SoC | MediaTek Helio G50 | User-reported; verify exact board |
-| CPU | Cortex-A53 family | Verify with runtime CPU feature probe |
-| ABI | 32-bit vs 64-bit process support | Not yet measured on device |
-| RAM | 4 GB physical + virtual expansion | User-reported; virtual RAM is not equivalent to physical RAM |
-| Storage | 64 GB total | User-reported; free space not measured |
-| Kernel | Exact release/config unknown | Must collect from device |
-| LSE atomics | Not established by marketing specs | Must inspect CPU feature flags; Cortex-A53 implementations generally lack ARMv8.1 LSE |
+| Android process ABI list | `armeabi-v7a,armeabi` | **32-bit only; ARM64 Android app ABI not advertised** |
+| CPU part | `0xd03` (Cortex-A53) | Strong indication LSE is unavailable |
+| CPU feature string | No `atomics` token in displayed list | Not a conclusive LSE probe because this is a 32-bit view |
+| Kernel | Linux 5.10.246 | Version exceeds 4.19; kernel config/PAC condition still unknown |
+| Physical RAM | `MemTotal=3861912 kB` (~3.68 GiB) | Below 6 GB minimum |
+| Available RAM at test | `930116 kB` (~0.89 GiB) | Snapshot only; varies over time |
+| Storage | 13 GB available in shown filesystem | Below ~50 GB target; verify `df -h /data` |
+| Vulkan | Not measured | Unknown |
+
+**Current compatibility verdict: NO-GO for this phone.** The reported Android ABI list exposes only 32-bit application ABIs, and physical RAM is below the stated minimum. Cortex-A53 is also a strong negative indicator for the required ARMv8.1 LSE atomics. The kernel version alone passes the version threshold, but that does not offset the other blockers.
 
 See [device compatibility notes](docs/device-compatibility-infinix-x6532c.md) and the [compatibility matrix](docs/compatibility-matrix.md).
 
 ## Why a 32-bit rebuild is not a compatibility fix
 
-Upstream iDroid is designed around native ARM64 iOS processes and explicitly requires LSE atomics. Android's 32-bit ABI setting controls the architecture of an Android app process; it does not translate a 32-bit CPU into ARM64, add LSE instructions, or replace iDroid's kernel/ABI assumptions. A 32-bit-only device therefore cannot be made compatible by changing Gradle `abiFilters` or compiling an APK for `armeabi-v7a`.
-
-The current device profile is a **no-go for running upstream iDroid unless hardware probes contradict the assumptions**. The safe next step is to collect exact CPU, ABI, kernel, memory, and storage data, then compare it with upstream requirements.
+Android's ABI setting controls the architecture of an Android app process; it does not translate a 32-bit CPU/userspace into ARM64, add LSE instructions, or replace iDroid's kernel/ABI assumptions. A 32-bit-only device therefore cannot be made compatible by changing Gradle `abiFilters` or compiling an APK for `armeabi-v7a`.
 
 ## Repository contents
 
@@ -48,8 +50,6 @@ The app scaffold is not an iDroid guest runtime. Do not advertise it as one.
 ## Build / test
 
 The existing Android app scaffold can be built using Android Studio or the repository's GitHub Actions workflow, if configured. A successful APK build only proves that the Android app compiles; it does **not** prove iDroid hardware compatibility.
-
-For device data collection, run the commands in [docs/device-compatibility-infinix-x6532c.md](docs/device-compatibility-infinix-x6532c.md) from Termux or ADB and attach the unedited output to a research issue.
 
 ## License and attribution
 
